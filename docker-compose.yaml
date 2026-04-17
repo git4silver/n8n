@@ -1,0 +1,71 @@
+# n8n - Podman Compose (dev build for client environment)
+# Requirements: podman-compose >= 1.0.6 / Podman >= 4.x
+
+version: "3.8"
+
+volumes:
+  n8n_data:
+    driver: local
+  postgres_data:
+    driver: local
+
+networks:
+  n8n_net:
+    driver: bridge
+
+services:
+  ## ── n8n ────────────────────────────────────────────
+  n8n:
+    image: docker.io/n8nio/n8n:latest
+    container_name: n8n_app
+    restart: unless-stopped
+    networks:
+      - n8n_net
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+
+      # ── Database
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: "5432"
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: CHANGE_ME_123!  # ← must match above
+
+      # ── Mode / URL
+      N8N_HOST: 0.0.0.0
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://YOUR_IP_OR_HOSTNAME:5678/  # ← change this!
+
+      # ── Security (dev - owner mode)
+      N8N_BASIC_AUTH_ACTIVE: "false"
+      N8N_USER_MANAGEMENT_DISABLED: "false"
+
+      # ── Timezone
+      GENERIC_TIMEZONE: Europe/Warsaw
+      TZ: Europe/Warsaw
+
+      # ── Logging (dev)
+      N8N_LOG_LEVEL: debug
+      N8N_LOG_OUTPUT: console
+
+      # ── Credential encryption key
+      N8N_ENCRYPTION_KEY: GENERATE_32_CHAR_KEY_HERE  # ← change this!
+
+      # ────────────────────────────────────────────────────
+      # DISABLE TLS CERTIFICATE VERIFICATION in Node.js
+      # Fixes issues with self-signed certs (e.g. Zabbix)
+      NODE_TLS_REJECT_UNAUTHORIZED: "0"
+      # ────────────────────────────────────────────────────
+
+      # ── Optional: add external CA instead (safer than disabling TLS)
+      # Comment out NODE_TLS_REJECT_UNAUTHORIZED and use this instead:
+      # NODE_EXTRA_CA_CERTS: /home/node/.n8n/certs/zabbix-ca.crt
+      # (mount a volume with the CA certificate file)
